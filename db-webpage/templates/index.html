@@ -15,7 +15,7 @@
     </script>
     <title>DBPage</title>
     <link rel="icon" type="image/png" href="/static/database.png">
-    <link rel="stylesheet" href="/static/css/style.css?v=21">
+    <link rel="stylesheet" href="/static/css/style.css?v=22">
 </head>
 
 <body>
@@ -120,6 +120,25 @@
                         </div>
                         <button type="button" id="btn-refresh-data" class="btn-ghost-icon hidden" title="刷新当前数据" aria-label="刷新当前数据">
                             <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- 中部上下文批量操作条（仅勾选 >= 1 行时在工具栏空位丝滑出现） -->
+                    <div id="bulk-action-bar" class="bulk-action-bar hidden" role="region" aria-label="批量操作">
+                        <div class="bulk-bar-count" aria-live="polite">
+                            <span class="bulk-count-dot" aria-hidden="true"></span>
+                            <span>已选 <strong id="bulk-selected-count">0</strong> 条</span>
+                        </div>
+                        <span class="bulk-bar-sep" aria-hidden="true"></span>
+                        <button type="button" id="btn-bulk-export-csv" class="bulk-bar-btn">导出 CSV</button>
+                        <button type="button" id="btn-bulk-export-json" class="bulk-bar-btn">导出 JSON</button>
+                        <span class="bulk-bar-sep" aria-hidden="true"></span>
+                        <button type="button" id="btn-bulk-delete" class="bulk-bar-btn bulk-bar-danger">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            <span>删除所选</span>
+                        </button>
+                        <button type="button" id="btn-bulk-clear" class="bulk-bar-close" title="取消选择 (Esc)" aria-label="取消选择">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                         </button>
                     </div>
 
@@ -276,25 +295,6 @@
                     </select>
                     <label>条</label>
                 </div>
-            </div>
-
-            <!-- 底部悬浮上下文批量操作条（仅在勾选 >= 1 行时浮现） -->
-            <div id="bulk-action-bar" class="bulk-action-bar hidden" role="region" aria-label="批量操作">
-                <div class="bulk-bar-count" aria-live="polite">
-                    <span class="bulk-count-dot" aria-hidden="true"></span>
-                    <span>已选 <strong id="bulk-selected-count">0</strong> 条</span>
-                </div>
-                <span class="bulk-bar-sep" aria-hidden="true"></span>
-                <button type="button" id="btn-bulk-export-csv" class="bulk-bar-btn">导出 CSV</button>
-                <button type="button" id="btn-bulk-export-json" class="bulk-bar-btn">导出 JSON</button>
-                <span class="bulk-bar-sep" aria-hidden="true"></span>
-                <button type="button" id="btn-bulk-delete" class="bulk-bar-btn bulk-bar-danger">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                    <span>删除所选</span>
-                </button>
-                <button type="button" id="btn-bulk-clear" class="bulk-bar-close" title="取消选择 (Esc)" aria-label="取消选择">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                </button>
             </div>
         </section>
 
@@ -509,7 +509,7 @@
         </dialog>
     </main>
     <div id="toast" class="toast hidden" role="status" aria-live="polite">已复制</div>
-    <script src="/static/js/app.js?v=31"></script>
+    <script src="/static/js/app.js?v=32"></script>
 </body>
 
 </html>

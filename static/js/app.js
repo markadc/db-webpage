@@ -1747,7 +1747,9 @@ function renderDataTable(data) {
     syncBulkSelectionUI();
 }
 
-async function loadData() {
+let refreshSpinTimer = null;
+
+async function loadData(opts = {}) {
     clearRowSelection();
     const wrap = document.getElementById('table-wrap');
     const refreshIcon = document.getElementById('icon-refresh');
@@ -1762,8 +1764,21 @@ async function loadData() {
         syncTableColumnsUI([]);
         return;
     }
+    const startedAt = performance.now();
+    if (refreshSpinTimer) {
+        clearTimeout(refreshSpinTimer);
+        refreshSpinTimer = null;
+    }
     wrap?.classList.add('loading');
-    refreshIcon?.classList.add('spinning');
+    if (refreshIcon) {
+        refreshIcon.classList.remove('spin-burst');
+        if (opts.animateSpin) {
+            void refreshIcon.getBoundingClientRect();
+            refreshIcon.classList.add('spin-burst');
+        } else {
+            refreshIcon.classList.add('spinning');
+        }
+    }
     try {
         let url = `/api/data?db=${encodeURIComponent(state.db)}&table=${encodeURIComponent(state.table)}&page=${state.page}&size=${state.size}`;
         if (state.sortCol) {
@@ -1787,7 +1802,18 @@ async function loadData() {
         showAlert('加载数据失败: ' + err.message);
     } finally {
         wrap?.classList.remove('loading');
-        refreshIcon?.classList.remove('spinning');
+        if (refreshIcon) {
+            const elapsed = performance.now() - startedAt;
+            const remain = opts.animateSpin ? Math.max(0, 520 - elapsed) : 0;
+            if (remain > 0) {
+                refreshSpinTimer = setTimeout(() => {
+                    refreshIcon.classList.remove('spinning', 'spin-burst');
+                    refreshSpinTimer = null;
+                }, remain);
+            } else {
+                refreshIcon.classList.remove('spinning', 'spin-burst');
+            }
+        }
     }
 }
 
@@ -2500,7 +2526,7 @@ document.getElementById('table-select').addEventListener('change', async (e) => 
 });
 
 document.getElementById('btn-refresh-data').addEventListener('click', async () => {
-    await loadData();
+    await loadData({ animateSpin: true });
 });
 
 document.getElementById('btn-add-row').addEventListener('click', openAddRowModal);
