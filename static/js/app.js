@@ -1338,12 +1338,127 @@ function scheduleHideFloatingRowDel() {
     hideFloatingDelTimer = setTimeout(hideFloatingRowDel, 180);
 }
 
-/* ===== 多选与批量操作 (Notion 风格零常态噪音) ===== */
+/* ===== 左侧外围多选轨道与批量操作 (不占用表内任何单元格列宽) ===== */
+let gutterHideTimer = null;
+let gutterHoverKey = null;
+
 function canBatchSelect(data) {
     if (!data || !Array.isArray(data.data) || !data.data.length) return false;
     const pkCol = currentConnType === 'redis' ? 'key' : data.pk;
     if (!pkCol) return false;
     return data.data.some(r => r[pkCol] !== null && r[pkCol] !== undefined && String(r[pkCol]) !== '');
+}
+
+function setGutterHover(key) {
+    if (gutterHideTimer) {
+        clearTimeout(gutterHideTimer);
+        gutterHideTimer = null;
+    }
+    gutterHoverKey = key;
+    const gutter = document.getElementById('row-select-gutter');
+    if (!gutter) return;
+    gutter.querySelectorAll('.gutter-cb-item').forEach(el => {
+        const k = el.dataset.gutterKey;
+        el.classList.toggle('visible', key !== null && k === String(key));
+    });
+}
+
+function scheduleHideGutterHover() {
+    if (gutterHideTimer) clearTimeout(gutterHideTimer);
+    gutterHideTimer = setTimeout(() => {
+        gutterHoverKey = null;
+        const gutter = document.getElementById('row-select-gutter');
+        if (!gutter) return;
+        gutter.querySelectorAll('.gutter-cb-item.visible').forEach(el => el.classList.remove('visible'));
+    }, 180);
+}
+
+function syncSelectGutterPositions() {
+    const gutter = document.getElementById('row-select-gutter');
+    const stage = document.getElementById('data-table-stage');
+    const wrap = document.getElementById('table-wrap');
+    const tableEl = document.getElementById('data-table');
+    if (!gutter || gutter.classList.contains('hidden') || !stage || !wrap || !tableEl) return;
+
+    const stageRect = stage.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    gutter.classList.toggle('dock-inside', stageRect.left < 38);
+
+    const thead = tableEl.querySelector('thead');
+    const theadRect = thead ? thead.getBoundingClientRect() : null;
+    const headItem = gutter.querySelector('.gutter-cb-head');
+    if (headItem && theadRect && theadRect.height > 0) {
+        const headCenterY = theadRect.top + theadRect.height / 2 - stageRect.top;
+        headItem.style.top = `${Math.round(headCenterY)}px`;
+        headItem.classList.remove('clipped');
+    }
+
+    const minY = (theadRect ? theadRect.bottom : wrapRect.top) + 4;
+    const maxY = wrapRect.bottom - 4;
+    tableEl.querySelectorAll('tbody tr[data-row-idx]').forEach(tr => {
+        const idx = tr.dataset.rowIdx;
+        const item = gutter.querySelector(`.gutter-cb-row[data-row-idx="${idx}"]`);
+        if (!item) return;
+        const trRect = tr.getBoundingClientRect();
+        const centerAbsY = trRect.top + trRect.height / 2;
+        if (centerAbsY < minY || centerAbsY > maxY || trRect.height === 0) {
+            item.classList.add('clipped');
+        } else {
+            item.classList.remove('clipped');
+            item.style.top = `${Math.round(centerAbsY - stageRect.top)}px`;
+        }
+    });
+}
+
+function renderSelectGutter(data, enableSelect) {
+    const gutter = document.getElementById('row-select-gutter');
+    if (!gutter) return;
+    if (!enableSelect) {
+        gutter.innerHTML = '';
+        gutter.classList.add('hidden');
+        gutter.classList.remove('has-selection');
+        return;
+    }
+
+    const rowOffset = (state.page - 1) * state.size;
+    const headHtml = `<div class="gutter-cb-item gutter-cb-head" data-gutter-key="head"><input type="checkbox" id="select-all-rows" class="row-checkbox" aria-label="全选当前页记录"></div>`;
+    const rowsHtml = data.data.map((_, rIdx) => {
+        const seq = rowOffset + rIdx + 1;
+        const checked = state.selectedRowIndices.has(rIdx) ? ' checked' : '';
+        return `<div class="gutter-cb-item gutter-cb-row" data-row-idx="${rIdx}" data-gutter-key="${rIdx}"><input type="checkbox" class="row-checkbox row-select-cb" aria-label="选择第 ${seq} 行"${checked}></div>`;
+    }).join('');
+
+    gutter.innerHTML = headHtml + rowsHtml;
+    gutter.classList.remove('hidden');
+
+    gutter.querySelectorAll('.gutter-cb-item').forEach(item => {
+        const key = item.dataset.gutterKey;
+        item.addEventListener('mouseenter', () => setGutterHover(key));
+        item.addEventListener('mouseleave', () => scheduleHideGutterHover());
+    });
+
+    const selectAllCb = document.getElementById('select-all-rows');
+    selectAllCb?.addEventListener('change', (e) => {
+        if (e.target.checked) {
+            data.data.forEach((_, i) => state.selectedRowIndices.add(i));
+        } else {
+            state.selectedRowIndices.clear();
+        }
+        state.lastSelectedRowIndex = -1;
+        syncBulkSelectionUI();
+    });
+
+    gutter.querySelectorAll('.gutter-cb-row').forEach(item => {
+        const rowIdx = Number(item.dataset.rowIdx);
+        const cb = item.querySelector('.row-select-cb');
+        cb?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleRowSelection(rowIdx, cb.checked, e.shiftKey);
+        });
+    });
+
+    syncSelectGutterPositions();
+    requestAnimationFrame(syncSelectGutterPositions);
 }
 
 function clearRowSelection() {
@@ -1354,24 +1469,31 @@ function clearRowSelection() {
 
 function syncBulkSelectionUI() {
     const tableEl = document.getElementById('data-table');
+    const gutter = document.getElementById('row-select-gutter');
     const bar = document.getElementById('bulk-action-bar');
     const countEl = document.getElementById('bulk-selected-count');
     const totalRows = state.lastTableData?.data?.length || 0;
     const selCount = state.selectedRowIndices.size;
 
-    if (tableEl) {
-        tableEl.classList.toggle('has-selection', selCount > 0);
+    if (gutter) {
+        gutter.classList.toggle('has-selection', selCount > 0);
         const selectAllCb = document.getElementById('select-all-rows');
         if (selectAllCb) {
             selectAllCb.checked = totalRows > 0 && selCount === totalRows;
             selectAllCb.indeterminate = selCount > 0 && selCount < totalRows;
         }
+        gutter.querySelectorAll('.gutter-cb-row').forEach(item => {
+            const idx = Number(item.dataset.rowIdx);
+            const cb = item.querySelector('.row-select-cb');
+            if (cb) cb.checked = state.selectedRowIndices.has(idx);
+        });
+    }
+
+    if (tableEl) {
+        tableEl.classList.toggle('has-selection', selCount > 0);
         tableEl.querySelectorAll('tbody tr[data-row-idx]').forEach(tr => {
             const idx = Number(tr.dataset.rowIdx);
-            const checked = state.selectedRowIndices.has(idx);
-            tr.classList.toggle('row-selected', checked);
-            const cb = tr.querySelector('.row-select-cb');
-            if (cb) cb.checked = checked;
+            tr.classList.toggle('row-selected', state.selectedRowIndices.has(idx));
         });
     }
 
@@ -1379,6 +1501,7 @@ function syncBulkSelectionUI() {
         hideFloatingRowDel();
         if (countEl) countEl.textContent = String(selCount);
         if (bar) bar.classList.remove('hidden');
+        syncSelectGutterPositions();
     } else {
         if (bar) bar.classList.add('hidden');
     }
@@ -1504,17 +1627,12 @@ function renderDataTable(data) {
     const colTypes = data.column_types || {};
     const enableSelect = canBatchSelect(data);
     tableEl.classList.toggle('equal-width', Boolean(state.equalWidth && visibleCols.length > 0));
-    tableEl.classList.toggle('has-select-col', enableSelect);
 
     const showIndex = Boolean(viewPrefs.showRowIndex);
     const showTypes = Boolean(viewPrefs.showColTypes);
-
-    const selectTh = enableSelect
-        ? '<th class="row-select-col"><input type="checkbox" id="select-all-rows" class="row-checkbox" aria-label="全选当前页记录"></th>'
-        : '';
     const indexTh = showIndex ? '<th class="row-index-col">#</th>' : '';
 
-    thead.innerHTML = '<tr>' + selectTh + indexTh + visibleCols.map(c => {
+    thead.innerHTML = '<tr>' + indexTh + visibleCols.map(c => {
         const isSorted = state.sortCol === c;
         const dirClass = isSorted ? (state.sortDir === 'desc' ? ' sort-active sort-desc' : ' sort-active sort-asc') : '';
         const ariaSort = isSorted ? ` aria-sort="${state.sortDir === 'desc' ? 'descending' : 'ascending'}"` : '';
@@ -1525,16 +1643,9 @@ function renderDataTable(data) {
     }).join('') + '</tr>';
 
     if (enableSelect) {
-        const selectAllCb = document.getElementById('select-all-rows');
-        selectAllCb?.addEventListener('change', (e) => {
-            if (e.target.checked) {
-                data.data.forEach((_, i) => state.selectedRowIndices.add(i));
-            } else {
-                state.selectedRowIndices.clear();
-            }
-            state.lastSelectedRowIndex = -1;
-            syncBulkSelectionUI();
-        });
+        const headRow = thead.querySelector('tr');
+        headRow?.addEventListener('mouseenter', () => setGutterHover('head'));
+        headRow?.addEventListener('mouseleave', () => scheduleHideGutterHover());
     }
 
     thead.querySelectorAll('th.sortable').forEach(th => {
@@ -1564,35 +1675,26 @@ function renderDataTable(data) {
         tbody.innerHTML = data.data.map((row, rIdx) => {
             const seq = rowOffset + rIdx + 1;
             const isChecked = state.selectedRowIndices.has(rIdx);
-            const selectTd = enableSelect
-                ? `<td class="row-select-col"><input type="checkbox" class="row-checkbox row-select-cb" aria-label="选择第 ${seq} 行"${isChecked ? ' checked' : ''}></td>`
-                : '';
             const indexTd = showIndex ? `<td class="row-index-col">${seq}</td>` : '';
             const cellsHtml = visibleCols.map(c => {
                 const rawVal = row[c];
                 const isNull = rawVal === null || rawVal === undefined;
                 return `<td class="editable-cell" data-isnull="${isNull ? '1' : '0'}"${colWidthStyle(state.colWidths, c, equalCount)}>${renderCellInnerHtml(rawVal, c)}</td>`;
             }).join('');
-            return `<tr data-row-idx="${rIdx}" class="${isChecked ? 'row-selected' : ''}">${selectTd}${indexTd}${cellsHtml}</tr>`;
+            return `<tr data-row-idx="${rIdx}" class="${isChecked ? 'row-selected' : ''}">${indexTd}${cellsHtml}</tr>`;
         }).join('');
 
         tbody.querySelectorAll('tr').forEach((tr, rowIdx) => {
             const rowObj = data.data[rowIdx];
             const pkVal = rowObj[pkColumn];
 
-            const rowCb = tr.querySelector('.row-select-cb');
-            if (rowCb) {
-                rowCb.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    toggleRowSelection(rowIdx, rowCb.checked, e.shiftKey);
-                });
-            }
-
             tr.addEventListener('mouseenter', () => {
                 showFloatingRowDel(tr, pkColumn, pkVal);
+                if (enableSelect) setGutterHover(rowIdx);
             });
             tr.addEventListener('mouseleave', () => {
                 scheduleHideFloatingRowDel();
+                if (enableSelect) scheduleHideGutterHover();
             });
 
             tr.querySelectorAll('td.editable-cell').forEach((td, colIdx) => {
@@ -1641,6 +1743,7 @@ function renderDataTable(data) {
     }
 
     attachColumnResizers(tableEl, state.colWidths);
+    renderSelectGutter(data, enableSelect);
     syncBulkSelectionUI();
 }
 
@@ -1655,6 +1758,7 @@ async function loadData() {
         thead.innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="100" class="empty">${emptyHtml(currentConnType === 'redis' ? '请选择 Redis 库与数据类型' : '请选择数据库和数据表')}</td></tr>`;
         pagination.classList.add('hidden');
+        renderSelectGutter(null, false);
         syncTableColumnsUI([]);
         return;
     }
@@ -2723,7 +2827,11 @@ floatingDelBtn.addEventListener('click', (e) => {
     }, null, { confirmText: '删除', danger: true });
 });
 
-document.getElementById('table-wrap').addEventListener('scroll', hideFloatingRowDel);
+document.getElementById('table-wrap').addEventListener('scroll', () => {
+    hideFloatingRowDel();
+    syncSelectGutterPositions();
+});
+window.addEventListener('resize', syncSelectGutterPositions);
 
 async function init() {
     initThemeToggle();
