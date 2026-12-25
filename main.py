@@ -734,6 +734,56 @@ async def delete_data(
         conn.close()
 
 
+@app.post("/api/data/batch-delete")
+async def batch_delete_data(
+    request: Request,
+    db: str = Form(...),
+    table: str = Form(...),
+    pk_col: str = Form(...),
+    pk_vals: str = Form(...),
+):
+    try:
+        raw_vals = json.loads(pk_vals)
+        if not isinstance(raw_vals, list):
+            raise ValueError("pk_vals 必须是数组")
+        vals = [str(v) for v in raw_vals if v is not None and str(v) != ""]
+    except Exception:
+        raise HTTPException(status_code=400, detail="无效的主键值列表")
+    if not vals:
+        raise HTTPException(status_code=400, detail="未选择有效记录")
+
+    params = get_conn_params(request)
+    conn = get_db_connection(**params, dbname=db)
+    try:
+        if params["conn_type"] == "redis":
+            deleted = conn.delete(*vals)
+            return {"success": True, "rowcount": deleted}
+        with conn.cursor() as cur:
+            valid_cols = get_table_columns(cur, params["conn_type"], table)
+            if pk_col not in valid_cols:
+                raise HTTPException(status_code=400, detail="无效的主键字段")
+            q_table = quote_identifier(params["conn_type"], table)
+            q_pk_col = quote_identifier(params["conn_type"], pk_col)
+            if params["conn_type"] == "mysql":
+                placeholders = ", ".join(["%s"] * len(vals))
+                cur.execute(f"DELETE FROM {q_table} WHERE {q_pk_col} IN ({placeholders})", tuple(vals))
+            else:
+                cur.execute(f"DELETE FROM {q_table} WHERE {q_pk_col}::text = ANY(%s)", (vals,))
+            conn.commit()
+            return {"success": True, "rowcount": cur.rowcount}
+    except HTTPException:
+        raise
+    except Exception as e:
+        try:
+            if params["conn_type"] != "redis":
+                conn.rollback()
+        except Exception:
+            pass
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        conn.close()
+
+
 @app.post("/api/query")
 async def execute_query(request: Request, db: str = Form(...), sql: str = Form(...)):
     params = get_conn_params(request)

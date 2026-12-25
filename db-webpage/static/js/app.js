@@ -15,7 +15,9 @@ let state = {
     lastTableData: null,
     filterCol: '',
     filterOp: 'contains',
-    filterVal: ''
+    filterVal: '',
+    selectedRowIndices: new Set(),
+    lastSelectedRowIndex: -1
 };
 let sqlColWidths = {};
 let lastSqlResultData = null;
@@ -48,8 +50,10 @@ function saveViewPrefs() {
 }
 
 function syncViewPrefsUI() {
+    const cbEqual = document.getElementById('opt-equal-width');
     const cbTypes = document.getElementById('opt-show-col-types');
     const cbIndex = document.getElementById('opt-show-row-index');
+    if (cbEqual) cbEqual.checked = Boolean(state.equalWidth);
     if (cbTypes) cbTypes.checked = Boolean(viewPrefs.showColTypes);
     if (cbIndex) cbIndex.checked = Boolean(viewPrefs.showRowIndex);
 }
@@ -235,7 +239,7 @@ function closeAllCustomSelects(except = null) {
     customSelectInstances.forEach(inst => {
         if (inst !== except) inst.close();
     });
-    ['col-picker', 'export-picker', 'history-picker', 'active-conn-switcher', 'view-opts-picker'].forEach(id => {
+    ['export-picker', 'history-picker', 'active-conn-switcher', 'view-opts-picker'].forEach(id => {
         const el = document.getElementById(id);
         if (el && except !== el) el.classList.remove('open');
     });
@@ -770,8 +774,8 @@ function resetTableViewState() {
     state.filterCol = '';
     state.filterOp = 'contains';
     state.filterVal = '';
-    const btnEqual = document.getElementById('btn-equal-width');
-    if (btnEqual) btnEqual.classList.remove('active');
+    clearRowSelection();
+    syncViewPrefsUI();
     const filterValInput = document.getElementById('filter-val-input');
     if (filterValInput) {
         filterValInput.value = '';
@@ -804,7 +808,7 @@ function updateFilterUIState() {
 function syncConnTypeLabels() {
     const isRedis = currentConnType === 'redis';
     const labelAddRow = document.getElementById('label-add-row');
-    if (labelAddRow) labelAddRow.textContent = isRedis ? '新增 Key' : '新增记录';
+    if (labelAddRow) labelAddRow.textContent = isRedis ? '新增 Key' : '新增';
 }
 
 async function useConnection(id, targetView = 'data') {
@@ -840,7 +844,7 @@ async function useConnection(id, targetView = 'data') {
         pageSizeSel.value = String(state.size);
         syncCustomSelect(pageSizeSel);
     }
-    document.getElementById('btn-equal-width')?.classList.toggle('active', state.equalWidth);
+    syncViewPrefsUI();
 
     const filterOpSel = document.getElementById('filter-op-select');
     const filterValInp = document.getElementById('filter-val-input');
@@ -875,6 +879,7 @@ function showConnectionsView() {
     const changed = currentView !== 'connections';
     currentView = 'connections';
     hideFloatingRowDel();
+    clearRowSelection();
     const apply = () => {
         document.getElementById('connections-view').classList.remove('hidden');
         document.getElementById('data-view').classList.add('hidden');
@@ -912,6 +917,7 @@ function showSqlView() {
     const changed = currentView !== 'sql';
     currentView = 'sql';
     hideFloatingRowDel();
+    clearRowSelection();
     const apply = () => {
         document.getElementById('connections-view').classList.add('hidden');
         document.getElementById('data-view').classList.add('hidden');
@@ -1120,7 +1126,7 @@ function colWidthStyle(widthMap, col, equalCount = 0) {
 }
 
 function attachColumnResizers(tableEl, widthMap) {
-    const ths = Array.from(tableEl.querySelectorAll('thead th:not(.row-index-col):not(.row-action-col)'));
+    const ths = Array.from(tableEl.querySelectorAll('thead th:not(.row-index-col):not(.row-action-col):not(.row-select-col)'));
     ths.forEach((th) => {
         const resizer = th.querySelector('.col-resizer');
         if (!resizer) return;
@@ -1141,7 +1147,7 @@ function attachColumnResizers(tableEl, widthMap) {
                     h.style.maxWidth = cw + 'px';
                     tableEl.querySelectorAll('tbody tr').forEach(tr => {
                         const cell = tr.children[hDomIdx];
-                        if (cell && !cell.hasAttribute('colspan') && !cell.classList.contains('row-action-col') && !cell.classList.contains('row-index-col')) {
+                        if (cell && !cell.hasAttribute('colspan') && !cell.classList.contains('row-action-col') && !cell.classList.contains('row-index-col') && !cell.classList.contains('row-select-col')) {
                             cell.style.width = cw + 'px';
                             cell.style.minWidth = cw + 'px';
                             cell.style.maxWidth = cw + 'px';
@@ -1151,8 +1157,8 @@ function attachColumnResizers(tableEl, widthMap) {
                 tableEl.classList.remove('equal-width');
                 if (tableEl.id === 'data-table') {
                     state.equalWidth = false;
-                    const btnEqual = document.getElementById('btn-equal-width');
-                    if (btnEqual) btnEqual.classList.remove('active');
+                    syncViewPrefsUI();
+                    saveConnLocalState();
                 }
             }
             const startX = e.clientX;
@@ -1170,7 +1176,7 @@ function attachColumnResizers(tableEl, widthMap) {
                 th.style.maxWidth = newWidth + 'px';
                 tableEl.querySelectorAll('tbody tr').forEach(tr => {
                     const td = tr.children[domIdx];
-                    if (td && !td.hasAttribute('colspan') && !td.classList.contains('row-action-col') && !td.classList.contains('row-index-col')) {
+                    if (td && !td.hasAttribute('colspan') && !td.classList.contains('row-action-col') && !td.classList.contains('row-index-col') && !td.classList.contains('row-select-col')) {
                         td.style.width = newWidth + 'px';
                         td.style.minWidth = newWidth + 'px';
                         td.style.maxWidth = newWidth + 'px';
@@ -1193,16 +1199,21 @@ function attachColumnResizers(tableEl, widthMap) {
 
 function updateColPickerLabel() {
     const labelEl = document.getElementById('col-picker-label');
-    const picker = document.getElementById('col-picker');
-    if (!labelEl || !picker) return;
+    const countBadge = document.getElementById('display-col-count');
     const total = state.allColumns.length;
     const visible = total - state.hiddenCols.size;
-    if (state.hiddenCols.size === 0) {
-        labelEl.textContent = `显示字段 (${total})`;
-        picker.classList.remove('has-value');
-    } else {
-        labelEl.textContent = `显示字段 (${visible}/${total})`;
-        picker.classList.add('has-value');
+    if (labelEl) {
+        labelEl.textContent = state.hiddenCols.size === 0
+            ? `显示字段 (${total})`
+            : `显示字段 (${visible}/${total})`;
+    }
+    if (countBadge) {
+        if (state.hiddenCols.size > 0) {
+            countBadge.textContent = `${visible}/${total}`;
+            countBadge.classList.remove('hidden');
+        } else {
+            countBadge.classList.add('hidden');
+        }
     }
 }
 
@@ -1246,7 +1257,7 @@ function renderColPickerList(filter = '') {
 }
 
 function syncTableColumnsUI(columns, colTypes = {}) {
-    const ids = ['col-picker', 'btn-equal-width', 'btn-toggle-filter', 'view-opts-picker', 'btn-refresh-data', 'btn-add-row', 'export-picker', 'toolbar-div-1', 'toolbar-div-2'];
+    const ids = ['btn-toggle-filter', 'view-opts-picker', 'btn-refresh-data', 'btn-add-row', 'export-picker', 'toolbar-action-sep'];
     const prevKey = state.allColumns.join('\0');
     const nextKey = columns.join('\0');
     state.allColumns = columns.slice();
@@ -1327,7 +1338,133 @@ function scheduleHideFloatingRowDel() {
     hideFloatingDelTimer = setTimeout(hideFloatingRowDel, 180);
 }
 
+/* ===== 多选与批量操作 (Notion 风格零常态噪音) ===== */
+function canBatchSelect(data) {
+    if (!data || !Array.isArray(data.data) || !data.data.length) return false;
+    const pkCol = currentConnType === 'redis' ? 'key' : data.pk;
+    if (!pkCol) return false;
+    return data.data.some(r => r[pkCol] !== null && r[pkCol] !== undefined && String(r[pkCol]) !== '');
+}
+
+function clearRowSelection() {
+    state.selectedRowIndices.clear();
+    state.lastSelectedRowIndex = -1;
+    syncBulkSelectionUI();
+}
+
+function syncBulkSelectionUI() {
+    const tableEl = document.getElementById('data-table');
+    const bar = document.getElementById('bulk-action-bar');
+    const countEl = document.getElementById('bulk-selected-count');
+    const totalRows = state.lastTableData?.data?.length || 0;
+    const selCount = state.selectedRowIndices.size;
+
+    if (tableEl) {
+        tableEl.classList.toggle('has-selection', selCount > 0);
+        const selectAllCb = document.getElementById('select-all-rows');
+        if (selectAllCb) {
+            selectAllCb.checked = totalRows > 0 && selCount === totalRows;
+            selectAllCb.indeterminate = selCount > 0 && selCount < totalRows;
+        }
+        tableEl.querySelectorAll('tbody tr[data-row-idx]').forEach(tr => {
+            const idx = Number(tr.dataset.rowIdx);
+            const checked = state.selectedRowIndices.has(idx);
+            tr.classList.toggle('row-selected', checked);
+            const cb = tr.querySelector('.row-select-cb');
+            if (cb) cb.checked = checked;
+        });
+    }
+
+    if (selCount > 0) {
+        hideFloatingRowDel();
+        if (countEl) countEl.textContent = String(selCount);
+        if (bar) bar.classList.remove('hidden');
+    } else {
+        if (bar) bar.classList.add('hidden');
+    }
+}
+
+function toggleRowSelection(rowIdx, checked, isShift = false) {
+    const totalRows = state.lastTableData?.data?.length || 0;
+    if (isShift && state.lastSelectedRowIndex >= 0 && state.lastSelectedRowIndex < totalRows) {
+        const start = Math.min(state.lastSelectedRowIndex, rowIdx);
+        const end = Math.max(state.lastSelectedRowIndex, rowIdx);
+        for (let i = start; i <= end; i++) {
+            if (checked) state.selectedRowIndices.add(i);
+            else state.selectedRowIndices.delete(i);
+        }
+    } else {
+        if (checked) state.selectedRowIndices.add(rowIdx);
+        else state.selectedRowIndices.delete(rowIdx);
+    }
+    state.lastSelectedRowIndex = rowIdx;
+    syncBulkSelectionUI();
+}
+
+function getSelectedRowsPayload() {
+    const data = state.lastTableData;
+    if (!data || !data.data) return { pkCol: '', rows: [], pkVals: [] };
+    const pkCol = currentConnType === 'redis' ? 'key' : data.pk;
+    const indices = Array.from(state.selectedRowIndices).sort((a, b) => a - b);
+    const rows = indices.map(i => data.data[i]).filter(Boolean);
+    const pkVals = pkCol
+        ? rows.map(r => r[pkCol]).filter(v => v !== null && v !== undefined && String(v) !== '').map(v => String(v))
+        : [];
+    return { pkCol, rows, pkVals };
+}
+
+function exportSelectedRows(format) {
+    const data = state.lastTableData;
+    if (!data) return;
+    const { rows } = getSelectedRowsPayload();
+    if (!rows.length) {
+        showToast('请先选择需要导出的记录');
+        return;
+    }
+    const visibleCols = data.columns.filter(c => !state.hiddenCols.has(c));
+    exportRowsData(visibleCols, rows, format, `${state.db}_${state.table}_selected`);
+}
+
+function executeBulkDelete() {
+    const { pkCol, rows, pkVals } = getSelectedRowsPayload();
+    if (!rows.length) return;
+    if (!pkCol || !pkVals.length) {
+        showAlert('当前表缺少有效主键，为防止误删不允许批量删除');
+        return;
+    }
+    if (pkVals.length < rows.length) {
+        showAlert(`所选记录中有 ${rows.length - pkVals.length} 条缺少有效主键值，已取消本次批量删除`);
+        return;
+    }
+    const preview = pkVals.slice(0, 3).join(', ') + (pkVals.length > 3 ? ` 等 ${pkVals.length} 条` : '');
+    const msg = `确定删除已选的 ${pkVals.length} 条记录？（${pkCol}: ${preview}）删除后不可恢复。`;
+    showConfirm(msg, async () => {
+        try {
+            const body = new URLSearchParams();
+            body.append('db', state.db);
+            body.append('table', state.table);
+            body.append('pk_col', pkCol);
+            body.append('pk_vals', JSON.stringify(pkVals));
+            const res = await fetchJSON('/api/data/batch-delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body
+            });
+            const removedAllOnPage = rows.length >= (state.lastTableData?.data?.length || 0);
+            clearRowSelection();
+            if (removedAllOnPage && state.page > 1) {
+                state.page -= 1;
+            }
+            showToast(`已删除 ${res.rowcount ?? pkVals.length} 条记录`);
+            await loadData();
+        } catch (err) {
+            showAlert('批量删除失败: ' + err.message);
+        }
+    }, null, { confirmText: `删除 (${pkVals.length})`, danger: true });
+}
+
 function showFloatingRowDel(tr, pkColumn, pkVal) {
+    if (state.selectedRowIndices.size > 0) return;
     if (hideFloatingDelTimer) {
         clearTimeout(hideFloatingDelTimer);
         hideFloatingDelTimer = null;
@@ -1365,14 +1502,19 @@ function renderDataTable(data) {
     const visibleCols = data.columns.filter(c => !state.hiddenCols.has(c));
     const equalCount = state.equalWidth ? visibleCols.length : 0;
     const colTypes = data.column_types || {};
+    const enableSelect = canBatchSelect(data);
     tableEl.classList.toggle('equal-width', Boolean(state.equalWidth && visibleCols.length > 0));
+    tableEl.classList.toggle('has-select-col', enableSelect);
 
     const showIndex = Boolean(viewPrefs.showRowIndex);
     const showTypes = Boolean(viewPrefs.showColTypes);
 
+    const selectTh = enableSelect
+        ? '<th class="row-select-col"><input type="checkbox" id="select-all-rows" class="row-checkbox" aria-label="全选当前页记录"></th>'
+        : '';
     const indexTh = showIndex ? '<th class="row-index-col">#</th>' : '';
 
-    thead.innerHTML = '<tr>' + indexTh + visibleCols.map(c => {
+    thead.innerHTML = '<tr>' + selectTh + indexTh + visibleCols.map(c => {
         const isSorted = state.sortCol === c;
         const dirClass = isSorted ? (state.sortDir === 'desc' ? ' sort-active sort-desc' : ' sort-active sort-asc') : '';
         const ariaSort = isSorted ? ` aria-sort="${state.sortDir === 'desc' ? 'descending' : 'ascending'}"` : '';
@@ -1381,6 +1523,19 @@ function renderDataTable(data) {
         const typeSub = (showTypes && colTypes[c]) ? `<span class="col-type-sub">${escapeHtml(colTypes[c])}</span>` : '';
         return `<th scope="col" class="sortable${dirClass}"${ariaSort} data-col="${escapeHtml(c)}"${colWidthStyle(state.colWidths, c, equalCount)} title="点击切换排序"><span class="th-inner"><span class="th-col-stack"><span class="th-col-name"><span>${escapeHtml(c)}</span>${pkBadge}</span>${typeSub}</span><span class="sort-icon" aria-hidden="true"><span class="sort-arrow up"></span><span class="sort-arrow down"></span></span></span><span class="col-resizer" title="左右拖动调整列宽"></span></th>`;
     }).join('') + '</tr>';
+
+    if (enableSelect) {
+        const selectAllCb = document.getElementById('select-all-rows');
+        selectAllCb?.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                data.data.forEach((_, i) => state.selectedRowIndices.add(i));
+            } else {
+                state.selectedRowIndices.clear();
+            }
+            state.lastSelectedRowIndex = -1;
+            syncBulkSelectionUI();
+        });
+    }
 
     thead.querySelectorAll('th.sortable').forEach(th => {
         th.addEventListener('click', async (e) => {
@@ -1408,18 +1563,30 @@ function renderDataTable(data) {
         const rowOffset = (state.page - 1) * state.size;
         tbody.innerHTML = data.data.map((row, rIdx) => {
             const seq = rowOffset + rIdx + 1;
+            const isChecked = state.selectedRowIndices.has(rIdx);
+            const selectTd = enableSelect
+                ? `<td class="row-select-col"><input type="checkbox" class="row-checkbox row-select-cb" aria-label="选择第 ${seq} 行"${isChecked ? ' checked' : ''}></td>`
+                : '';
             const indexTd = showIndex ? `<td class="row-index-col">${seq}</td>` : '';
             const cellsHtml = visibleCols.map(c => {
                 const rawVal = row[c];
                 const isNull = rawVal === null || rawVal === undefined;
                 return `<td class="editable-cell" data-isnull="${isNull ? '1' : '0'}"${colWidthStyle(state.colWidths, c, equalCount)}>${renderCellInnerHtml(rawVal, c)}</td>`;
             }).join('');
-            return `<tr>${indexTd}${cellsHtml}</tr>`;
+            return `<tr data-row-idx="${rIdx}" class="${isChecked ? 'row-selected' : ''}">${selectTd}${indexTd}${cellsHtml}</tr>`;
         }).join('');
 
         tbody.querySelectorAll('tr').forEach((tr, rowIdx) => {
             const rowObj = data.data[rowIdx];
             const pkVal = rowObj[pkColumn];
+
+            const rowCb = tr.querySelector('.row-select-cb');
+            if (rowCb) {
+                rowCb.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleRowSelection(rowIdx, rowCb.checked, e.shiftKey);
+                });
+            }
 
             tr.addEventListener('mouseenter', () => {
                 showFloatingRowDel(tr, pkColumn, pkVal);
@@ -1474,9 +1641,11 @@ function renderDataTable(data) {
     }
 
     attachColumnResizers(tableEl, state.colWidths);
+    syncBulkSelectionUI();
 }
 
 async function loadData() {
+    clearRowSelection();
     const wrap = document.getElementById('table-wrap');
     const refreshIcon = document.getElementById('icon-refresh');
     const thead = document.querySelector('#data-table thead');
@@ -2290,23 +2459,7 @@ document.getElementById('btn-cell-save').addEventListener('click', async () => {
     }
 });
 
-/* 字段显示选择器事件 */
-document.getElementById('col-picker-trigger').addEventListener('click', (e) => {
-    e.stopPropagation();
-    const picker = document.getElementById('col-picker');
-    const isOpen = picker.classList.contains('open');
-    closeAllCustomSelects(picker);
-    if (isOpen) {
-        picker.classList.remove('open');
-    } else {
-        const searchInput = document.getElementById('col-picker-search');
-        if (searchInput) searchInput.value = '';
-        renderColPickerList('');
-        picker.classList.add('open');
-        if (searchInput) requestAnimationFrame(() => searchInput.focus());
-    }
-});
-
+/* 统一显示面板内的字段搜索与全选/反选事件 */
 document.getElementById('col-picker-search').addEventListener('input', (e) => {
     renderColPickerList(e.target.value);
 });
@@ -2316,6 +2469,7 @@ document.getElementById('col-picker-all').addEventListener('click', (e) => {
     e.stopPropagation();
     state.hiddenCols.clear();
     updateColPickerLabel();
+    saveConnLocalState();
     renderColPickerList(document.getElementById('col-picker-search').value);
     if (state.lastTableData) renderDataTable(state.lastTableData);
 });
@@ -2332,6 +2486,7 @@ document.getElementById('col-picker-invert').addEventListener('click', (e) => {
     }
     state.hiddenCols = nextHidden;
     updateColPickerLabel();
+    saveConnLocalState();
     renderColPickerList(document.getElementById('col-picker-search').value);
     if (state.lastTableData) renderDataTable(state.lastTableData);
 });
@@ -2353,17 +2508,6 @@ document.querySelectorAll('#export-picker .custom-select-option').forEach(opt =>
         const visibleCols = state.lastTableData.columns.filter(c => !state.hiddenCols.has(c));
         exportRowsData(visibleCols, state.lastTableData.data, opt.dataset.format, `${state.db}_${state.table}`);
     });
-});
-
-/* 平分宽度切换事件 */
-document.getElementById('btn-equal-width').addEventListener('click', () => {
-    state.equalWidth = !state.equalWidth;
-    state.colWidths = {};
-    document.getElementById('btn-equal-width').classList.toggle('active', state.equalWidth);
-    saveConnLocalState();
-    if (state.lastTableData) {
-        renderDataTable(state.lastTableData);
-    }
 });
 
 /* 按字段筛选数据事件 */
@@ -2494,17 +2638,32 @@ function initCustomSelects() {
     createCustomSelect(document.getElementById('filter-op-select'));
 }
 
-/* 视图设置开关事件 */
+/* 统一显示面板开关与批量操作条事件 */
 document.getElementById('view-opts-trigger').addEventListener('click', (e) => {
     e.stopPropagation();
     const picker = document.getElementById('view-opts-picker');
     const isOpen = picker.classList.contains('open');
     closeAllCustomSelects(picker);
-    picker.classList.toggle('open', !isOpen);
+    if (isOpen) {
+        picker.classList.remove('open');
+    } else {
+        const searchInput = document.getElementById('col-picker-search');
+        if (searchInput) searchInput.value = '';
+        renderColPickerList('');
+        syncViewPrefsUI();
+        picker.classList.add('open');
+    }
 });
 
 document.getElementById('view-opts-picker').querySelector('.view-opts-menu').addEventListener('click', (e) => {
     e.stopPropagation();
+});
+
+document.getElementById('opt-equal-width').addEventListener('change', (e) => {
+    state.equalWidth = e.target.checked;
+    state.colWidths = {};
+    saveConnLocalState();
+    if (state.lastTableData) renderDataTable(state.lastTableData);
 });
 
 document.getElementById('opt-show-col-types').addEventListener('change', (e) => {
@@ -2517,6 +2676,18 @@ document.getElementById('opt-show-row-index').addEventListener('change', (e) => 
     viewPrefs.showRowIndex = e.target.checked;
     saveViewPrefs();
     if (state.lastTableData) renderDataTable(state.lastTableData);
+});
+
+document.getElementById('btn-bulk-export-csv').addEventListener('click', () => exportSelectedRows('csv'));
+document.getElementById('btn-bulk-export-json').addEventListener('click', () => exportSelectedRows('json'));
+document.getElementById('btn-bulk-delete').addEventListener('click', executeBulkDelete);
+document.getElementById('btn-bulk-clear').addEventListener('click', clearRowSelection);
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && currentView === 'data' && state.selectedRowIndices.size > 0) {
+        const hasOpenDialog = Boolean(document.querySelector('dialog[open]'));
+        if (!hasOpenDialog) clearRowSelection();
+    }
 });
 
 /* 行外侧悬浮删除按钮事件 */

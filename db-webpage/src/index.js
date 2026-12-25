@@ -950,6 +950,63 @@ app.delete('/api/data', async (req, res) => {
     }
 });
 
+app.post('/api/data/batch-delete', async (req, res) => {
+    const { db, table, pk_col, pk_vals } = req.body;
+    let vals;
+    try {
+        const parsed = JSON.parse(pk_vals || '[]');
+        if (!Array.isArray(parsed)) throw new Error('invalid');
+        vals = parsed.filter(v => v !== null && v !== undefined && String(v) !== '').map(v => String(v));
+    } catch {
+        return res.status(400).json({ detail: '无效的主键值列表' });
+    }
+    if (!vals.length) {
+        return res.status(400).json({ detail: '未选择有效记录' });
+    }
+
+    const params = getConnParams(req);
+    let conn;
+    try {
+        conn = await getDbConnection(params.conn_type, params.host, params.port, params.user, params.password, db);
+        if (params.conn_type === 'redis') {
+            const deleted = await conn.del(...vals);
+            return res.json({ success: true, rowcount: deleted });
+        }
+        const validCols = await getTableColumns(conn, params.conn_type, table);
+        if (!validCols.includes(pk_col)) {
+            return res.status(400).json({ detail: '无效的主键字段' });
+        }
+        const q_table = quoteIdentifier(params.conn_type, table);
+        const q_pk_col = quoteIdentifier(params.conn_type, pk_col);
+        if (params.conn_type === 'mysql') {
+            await conn.beginTransaction();
+            try {
+                const placeholders = vals.map(() => '?').join(', ');
+                const [result] = await conn.query(`DELETE FROM ${q_table} WHERE ${q_pk_col} IN (${placeholders})`, vals);
+                await conn.commit();
+                res.json({ success: true, rowcount: result.affectedRows });
+            } catch (txErr) {
+                await conn.rollback().catch(() => {});
+                throw txErr;
+            }
+        } else {
+            await conn.query('BEGIN');
+            try {
+                const result = await conn.query(`DELETE FROM ${q_table} WHERE ${q_pk_col}::text = ANY($1::text[])`, [vals]);
+                await conn.query('COMMIT');
+                res.json({ success: true, rowcount: result.rowCount });
+            } catch (txErr) {
+                await conn.query('ROLLBACK').catch(() => {});
+                throw txErr;
+            }
+        }
+    } catch (e) {
+        res.status(400).json({ detail: errMessage(e) });
+    } finally {
+        await closeDbConnection(conn);
+    }
+});
+
 app.post('/api/query', async (req, res) => {
     const { db, sql: sqlStr } = req.body;
     const params = getConnParams(req);

@@ -15,7 +15,7 @@
     </script>
     <title>DBPage</title>
     <link rel="icon" type="image/png" href="/static/database.png">
-    <link rel="stylesheet" href="/static/css/style.css?v=19">
+    <link rel="stylesheet" href="/static/css/style.css?v=20">
 </head>
 
 <body>
@@ -106,100 +106,97 @@
         <!-- P2: 数据浏览页面 -->
         <section id="data-view" class="hidden" tabindex="-1" aria-label="数据浏览">
             <div class="data-toolbar-row">
-                <div class="toolbar-inline" role="toolbar" aria-label="数据浏览工具栏">
-                    <!-- 分组 1：数据源定位 -->
-                    <select id="db-select" aria-label="选择数据库">
-                        <option value="">选择数据库</option>
-                    </select>
-                    <select id="table-select" aria-label="选择数据表">
-                        <option value="">选择表</option>
-                    </select>
-                    <button type="button" id="btn-refresh-data" class="btn-secondary hidden" title="刷新当前数据">
-                        <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                        <span>刷新</span>
-                    </button>
-
-                    <span id="toolbar-div-1" class="toolbar-divider hidden" aria-hidden="true"></span>
-
-                    <!-- 分组 2：视图与筛选控制 -->
-                    <div id="col-picker" class="custom-select col-picker hidden">
-                        <button type="button" id="col-picker-trigger" class="custom-select-trigger">
-                            <span class="custom-select-value-wrap">
-                                <span class="custom-select-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
-                                </span>
-                                <span id="col-picker-label" class="custom-select-label">显示字段</span>
-                            </span>
-                            <span class="custom-select-chevron">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                            </span>
-                        </button>
-                        <div class="custom-select-menu col-picker-menu">
-                            <div class="custom-select-search-wrap">
-                                <span class="custom-select-search-icon">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                                </span>
-                                <input type="text" id="col-picker-search" class="custom-select-search" placeholder="搜索字段">
-                            </div>
-                            <div class="col-picker-actions">
-                                <button type="button" id="col-picker-all" class="col-picker-link">全选</button>
-                                <button type="button" id="col-picker-invert" class="col-picker-link">反选</button>
-                            </div>
-                            <div id="col-picker-list" class="custom-select-options"></div>
+                <div class="data-toolbar" role="toolbar" aria-label="数据浏览工具栏">
+                    <!-- 左组：极简路径式数据源定位 + 静默刷新 -->
+                    <div class="toolbar-source-group">
+                        <div class="source-path">
+                            <select id="db-select" aria-label="选择数据库">
+                                <option value="">选择数据库</option>
+                            </select>
+                            <span class="source-path-sep" aria-hidden="true">/</span>
+                            <select id="table-select" aria-label="选择数据表">
+                                <option value="">选择表</option>
+                            </select>
                         </div>
-                    </div>
-                    <button type="button" id="btn-equal-width" class="btn-secondary hidden" title="按当前显示字段数量平分表格宽度">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 4v16"/></svg>
-                        <span>平分宽度</span>
-                    </button>
-                    <button type="button" id="btn-toggle-filter" class="btn-secondary hidden">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                        <span>筛选</span>
-                        <span id="filter-badge" class="filter-badge hidden"></span>
-                    </button>
-                    <!-- 视图显示设置下拉 -->
-                    <div id="view-opts-picker" class="custom-select view-opts-picker hidden">
-                        <button type="button" id="view-opts-trigger" class="btn-secondary" title="表格显示设置">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
-                            <span>视图</span>
+                        <button type="button" id="btn-refresh-data" class="btn-ghost-icon hidden" title="刷新当前数据" aria-label="刷新当前数据">
+                            <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                         </button>
-                        <div class="custom-select-menu view-opts-menu">
-                            <div class="view-opts-list">
-                                <label class="view-opt-item">
-                                    <span>表头字段类型</span>
-                                    <input type="checkbox" id="opt-show-col-types" class="toggle-input">
-                                    <span class="toggle-track"></span>
-                                </label>
-                                <label class="view-opt-item">
-                                    <span>显示左侧行号 #</span>
-                                    <input type="checkbox" id="opt-show-row-index" class="toggle-input">
-                                    <span class="toggle-track"></span>
-                                </label>
-                            </div>
-                            <div class="view-opt-footer">
-                                单击复制 · 双击编辑 · 悬停右侧展开详情
-                            </div>
-                        </div>
                     </div>
 
-                    <span id="toolbar-div-2" class="toolbar-divider hidden" aria-hidden="true"></span>
-
-                    <!-- 分组 3：数据操作与导出 -->
-                    <button type="button" id="btn-add-row" class="btn-primary hidden">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                        <span id="label-add-row">新增记录</span>
-                    </button>
-                    <div id="export-picker" class="custom-select export-picker hidden">
-                        <button type="button" id="export-picker-trigger" class="btn-secondary">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                            <span>导出</span>
+                    <!-- 右组：轻量无框工具项 + 唯一高权重主操作 -->
+                    <div class="toolbar-actions-group">
+                        <button type="button" id="btn-toggle-filter" class="btn-ghost hidden">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                            <span>筛选</span>
+                            <span id="filter-badge" class="filter-badge hidden"></span>
                         </button>
-                        <div class="custom-select-menu export-picker-menu">
-                            <div class="custom-select-options">
-                                <div class="custom-select-option" data-format="csv"><span class="custom-select-option-text">导出当前页 CSV</span></div>
-                                <div class="custom-select-option" data-format="json"><span class="custom-select-option-text">导出当前页 JSON</span></div>
+
+                        <!-- 四合一显示设置面板：平分列宽 / 表头类型 / 行号 / 显示字段 -->
+                        <div id="view-opts-picker" class="custom-select view-opts-picker hidden">
+                            <button type="button" id="view-opts-trigger" class="btn-ghost" title="表格显示与字段设置">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+                                <span>显示</span>
+                                <span id="display-col-count" class="display-col-count hidden"></span>
+                            </button>
+                            <div class="custom-select-menu view-opts-menu">
+                                <div class="view-opts-list">
+                                    <label class="view-opt-item">
+                                        <span>平分列宽</span>
+                                        <input type="checkbox" id="opt-equal-width" class="toggle-input">
+                                        <span class="toggle-track"></span>
+                                    </label>
+                                    <label class="view-opt-item">
+                                        <span>表头字段类型</span>
+                                        <input type="checkbox" id="opt-show-col-types" class="toggle-input">
+                                        <span class="toggle-track"></span>
+                                    </label>
+                                    <label class="view-opt-item">
+                                        <span>显示左侧行号 #</span>
+                                        <input type="checkbox" id="opt-show-row-index" class="toggle-input">
+                                        <span class="toggle-track"></span>
+                                    </label>
+                                </div>
+                                <div class="view-opts-cols">
+                                    <div class="view-opts-cols-head">
+                                        <span id="col-picker-label" class="view-opts-section-title">显示字段</span>
+                                        <div class="view-opts-cols-btns">
+                                            <button type="button" id="col-picker-all" class="col-picker-link">全选</button>
+                                            <button type="button" id="col-picker-invert" class="col-picker-link">反选</button>
+                                        </div>
+                                    </div>
+                                    <div class="custom-select-search-wrap">
+                                        <span class="custom-select-search-icon">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                        </span>
+                                        <input type="text" id="col-picker-search" class="custom-select-search" placeholder="搜索字段">
+                                    </div>
+                                    <div id="col-picker-list" class="custom-select-options"></div>
+                                </div>
+                                <div class="view-opt-footer">
+                                    单击复制 · 双击编辑 · Shift 连选
+                                </div>
                             </div>
                         </div>
+
+                        <div id="export-picker" class="custom-select export-picker hidden">
+                            <button type="button" id="export-picker-trigger" class="btn-ghost">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                                <span>导出</span>
+                            </button>
+                            <div class="custom-select-menu export-picker-menu">
+                                <div class="custom-select-options">
+                                    <div class="custom-select-option" data-format="csv"><span class="custom-select-option-text">导出当前页 CSV</span></div>
+                                    <div class="custom-select-option" data-format="json"><span class="custom-select-option-text">导出当前页 JSON</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <span id="toolbar-action-sep" class="toolbar-divider hidden" aria-hidden="true"></span>
+
+                        <button type="button" id="btn-add-row" class="btn-primary hidden">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                            <span id="label-add-row">新增</span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -278,6 +275,25 @@
                     </select>
                     <label>条</label>
                 </div>
+            </div>
+
+            <!-- 底部悬浮上下文批量操作条（仅在勾选 >= 1 行时浮现） -->
+            <div id="bulk-action-bar" class="bulk-action-bar hidden" role="region" aria-label="批量操作">
+                <div class="bulk-bar-count" aria-live="polite">
+                    <span class="bulk-count-dot" aria-hidden="true"></span>
+                    <span>已选 <strong id="bulk-selected-count">0</strong> 条</span>
+                </div>
+                <span class="bulk-bar-sep" aria-hidden="true"></span>
+                <button type="button" id="btn-bulk-export-csv" class="bulk-bar-btn">导出 CSV</button>
+                <button type="button" id="btn-bulk-export-json" class="bulk-bar-btn">导出 JSON</button>
+                <span class="bulk-bar-sep" aria-hidden="true"></span>
+                <button type="button" id="btn-bulk-delete" class="bulk-bar-btn bulk-bar-danger">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    <span>删除所选</span>
+                </button>
+                <button type="button" id="btn-bulk-clear" class="bulk-bar-close" title="取消选择 (Esc)" aria-label="取消选择">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
             </div>
         </section>
 
@@ -492,7 +508,7 @@
         </dialog>
     </main>
     <div id="toast" class="toast hidden" role="status" aria-live="polite">已复制</div>
-    <script src="/static/js/app.js?v=29"></script>
+    <script src="/static/js/app.js?v=30"></script>
 </body>
 
 </html>
