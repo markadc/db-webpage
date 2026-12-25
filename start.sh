@@ -14,5 +14,5 @@ if [ ! -f ".venv/installed" ]; then
     touch .venv/installed
 fi
 
-echo "Starting DBPage..."
+echo "Starting DBWebpage..."
 uvicorn main:app --host 127.0.0.1 --port 22001 --reload

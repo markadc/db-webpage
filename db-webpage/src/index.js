@@ -8,7 +8,6 @@ const os = require('os');
 const { Client, types: pgTypes } = require('pg');
 const mysql = require('mysql2/promise');
 const Redis = require('ioredis');
-const open = require('open').default;
 
 // PostgreSQL: 保持 DATE (1082) 原样输出，TIMESTAMP WITHOUT TIME ZONE (1114) 格式化为 YYYY-MM-DD HH:mm:ss
 pgTypes.setTypeParser(1082, val => val);
@@ -1067,6 +1066,6 @@ app.post('/api/query', async (req, res) => {
 
 app.listen(PORT, '127.0.0.1', () => {
     const url = `http://localhost:${PORT}`;
-    console.log(`DBPage running at ${url}`);
-    open(url).catch(() => {});
+    console.log(`DBWebpage running at ${url}`);
+    import('open').then(m => m.default(url)).catch(() => {});
 });
