@@ -4,53 +4,62 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+        try {
+            var s = localStorage.getItem('color-scheme');
+            if (s === 'light' || s === 'dark') {
+                document.querySelector('meta[name="color-scheme"]').content = s;
+            }
+        } catch (_) {}
+    </script>
     <title>DBPage</title>
     <link rel="icon" type="image/png" href="/static/database.png">
-    <link rel="stylesheet" href="/static/css/style.css?v=17">
+    <link rel="stylesheet" href="/static/css/style.css?v=19">
 </head>
 
 <body>
-    <header>
+    <header class="app-header">
         <div class="header-left">
-            <div class="brand" role="button" tabindex="0">
+            <button type="button" class="brand" aria-label="DBPage 首页">
                 <span class="brand-mark" aria-hidden="true">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                         <ellipse cx="12" cy="5" rx="9" ry="3" />
                         <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
                         <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
                     </svg>
                 </span>
                 <span class="brand-name">DBPage</span>
-            </div>
+            </button>
 
             <!-- 顶栏三页一体化导航 (P1 / P2 / P3) -->
             <span id="header-nav-sep" class="header-nav-sep hidden" aria-hidden="true"></span>
             <nav id="top-nav" class="top-nav hidden" aria-label="页面导航">
                 <button type="button" id="nav-connections" class="top-nav-item" data-view="connections">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.2"/><rect width="7" height="7" x="14" y="3" rx="1.2"/><rect width="7" height="7" x="14" y="14" rx="1.2"/><rect width="7" height="7" x="3" y="14" rx="1.2"/></svg>
                     <span>连接列表</span>
                 </button>
                 <button type="button" id="nav-data" class="top-nav-item" data-view="data">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg>
                     <span>数据浏览</span>
                 </button>
                 <button type="button" id="nav-sql" class="top-nav-item" data-view="sql">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
                     <span id="nav-sql-label">查询</span>
                 </button>
             </nav>
 
-            <!-- 顶栏蓝框位：当前已连接胶囊 + 备注提示 -->
+            <!-- 当前已连接全彩胶囊 + 备注提示 -->
             <span id="header-conn-sep" class="header-nav-sep hidden" aria-hidden="true"></span>
             <div id="active-conn-bar" class="active-conn-bar hidden">
                 <div id="active-conn-switcher" class="custom-select conn-pill-switcher">
                     <button type="button" id="active-conn-trigger" class="conn-pill-btn">
                         <span class="conn-live-dot" aria-hidden="true"></span>
                         <span class="conn-pill-status">已连接</span>
-                        <span class="conn-pill-sep">·</span>
+                        <span class="conn-pill-sep" aria-hidden="true">·</span>
                         <span id="active-conn-name" class="conn-pill-name">Local</span>
                         <span id="active-conn-type" class="conn-pill-type">PG</span>
-                        <svg class="conn-pill-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <svg class="conn-pill-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
                     <div class="custom-select-menu conn-pill-menu">
                         <div id="active-conn-list" class="custom-select-options"></div>
@@ -59,41 +68,54 @@
                 <div id="active-conn-remark" class="conn-remark-chip hidden"></div>
             </div>
         </div>
+
+        <div class="header-right">
+            <button type="button" id="btn-theme-toggle" class="theme-toggle-btn" title="切换亮色 / 暗色主题">
+                <span class="theme-opt theme-opt-to-dark">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <span class="sr-only">切换到暗色主题</span>
+                </span>
+                <span class="theme-opt theme-opt-to-light">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                    <span class="sr-only">切换到亮色主题</span>
+                </span>
+            </button>
+        </div>
     </header>
 
     <main>
         <!-- P1: 连接卡片页面 -->
-        <div id="connections-view">
+        <section id="connections-view" tabindex="-1" aria-label="数据库连接列表">
             <div class="view-header">
                 <div class="conn-header-left">
-                    <div id="conn-filter-tabs" class="conn-filter-tabs">
-                        <button type="button" class="conn-tab active" data-type="all">全部</button>
-                        <button type="button" class="conn-tab" data-type="postgresql">PostgreSQL</button>
-                        <button type="button" class="conn-tab" data-type="mysql">MySQL</button>
-                        <button type="button" class="conn-tab" data-type="redis">Redis</button>
+                    <div id="conn-filter-tabs" class="conn-filter-tabs" role="tablist" aria-label="按数据库类型筛选">
+                        <button type="button" class="conn-tab active" data-type="all" role="tab" aria-selected="true">全部</button>
+                        <button type="button" class="conn-tab" data-type="postgresql" role="tab" aria-selected="false">PostgreSQL</button>
+                        <button type="button" class="conn-tab" data-type="mysql" role="tab" aria-selected="false">MySQL</button>
+                        <button type="button" class="conn-tab" data-type="redis" role="tab" aria-selected="false">Redis</button>
                     </div>
                 </div>
-                <button id="btn-add-conn" class="btn-primary">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                <button type="button" id="btn-add-conn" class="btn-primary">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                     <span>新建连接</span>
                 </button>
             </div>
             <div id="conn-cards" class="cards-grid"></div>
-        </div>
+        </section>
 
         <!-- P2: 数据浏览页面 -->
-        <div id="data-view" class="hidden">
+        <section id="data-view" class="hidden" tabindex="-1" aria-label="数据浏览">
             <div class="data-toolbar-row">
-                <div class="toolbar-inline">
+                <div class="toolbar-inline" role="toolbar" aria-label="数据浏览工具栏">
                     <!-- 分组 1：数据源定位 -->
-                    <select id="db-select">
+                    <select id="db-select" aria-label="选择数据库">
                         <option value="">选择数据库</option>
                     </select>
-                    <select id="table-select">
+                    <select id="table-select" aria-label="选择数据表">
                         <option value="">选择表</option>
                     </select>
                     <button type="button" id="btn-refresh-data" class="btn-secondary hidden" title="刷新当前数据">
-                        <svg id="icon-refresh" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                        <svg id="icon-refresh" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                         <span>刷新</span>
                     </button>
 
@@ -104,18 +126,18 @@
                         <button type="button" id="col-picker-trigger" class="custom-select-trigger">
                             <span class="custom-select-value-wrap">
                                 <span class="custom-select-icon">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
                                 </span>
                                 <span id="col-picker-label" class="custom-select-label">显示字段</span>
                             </span>
                             <span class="custom-select-chevron">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                             </span>
                         </button>
                         <div class="custom-select-menu col-picker-menu">
                             <div class="custom-select-search-wrap">
                                 <span class="custom-select-search-icon">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                                 </span>
                                 <input type="text" id="col-picker-search" class="custom-select-search" placeholder="搜索字段">
                             </div>
@@ -127,18 +149,18 @@
                         </div>
                     </div>
                     <button type="button" id="btn-equal-width" class="btn-secondary hidden" title="按当前显示字段数量平分表格宽度">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 4v16"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 4v16"/></svg>
                         <span>平分宽度</span>
                     </button>
                     <button type="button" id="btn-toggle-filter" class="btn-secondary hidden">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                         <span>筛选</span>
                         <span id="filter-badge" class="filter-badge hidden"></span>
                     </button>
                     <!-- 视图显示设置下拉 -->
                     <div id="view-opts-picker" class="custom-select view-opts-picker hidden">
                         <button type="button" id="view-opts-trigger" class="btn-secondary" title="表格显示设置">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
                             <span>视图</span>
                         </button>
                         <div class="custom-select-menu view-opts-menu">
@@ -164,12 +186,12 @@
 
                     <!-- 分组 3：数据操作与导出 -->
                     <button type="button" id="btn-add-row" class="btn-primary hidden">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                         <span id="label-add-row">新增记录</span>
                     </button>
                     <div id="export-picker" class="custom-select export-picker hidden">
                         <button type="button" id="export-picker-trigger" class="btn-secondary">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                             <span>导出</span>
                         </button>
                         <div class="custom-select-menu export-picker-menu">
@@ -185,10 +207,10 @@
             <!-- 按字段条件筛选栏 -->
             <div id="filter-bar" class="filter-bar hidden">
                 <span class="filter-bar-label">筛选条件</span>
-                <select id="filter-col-select">
+                <select id="filter-col-select" aria-label="筛选字段">
                     <option value="">选择字段</option>
                 </select>
-                <select id="filter-op-select">
+                <select id="filter-op-select" aria-label="筛选条件操作符">
                     <option value="contains">包含</option>
                     <option value="eq">等于 (=)</option>
                     <option value="neq">不等于 (!=)</option>
@@ -203,14 +225,14 @@
             </div>
 
             <div id="data-table-stage" class="table-stage">
-                <div id="table-wrap" class="table-wrap">
+                <div id="table-wrap" class="table-wrap" role="region" aria-label="数据表格" tabindex="0">
                     <table id="data-table">
                         <thead></thead>
                         <tbody></tbody>
                     </table>
                 </div>
                 <button type="button" id="floating-row-del" class="floating-row-del hidden" title="删除此行" aria-label="删除此行">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
             </div>
 
@@ -222,24 +244,24 @@
                 </div>
                 <div class="page-pills" id="page-pills">
                     <button type="button" id="btn-first" aria-label="首页">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m11 17-5-5 5-5" />
                             <path d="m18 17-5-5 5-5" />
                         </svg>
                     </button>
                     <button type="button" id="btn-prev" aria-label="上一页">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m15 18-6-6 6-6" />
                         </svg>
                     </button>
                     <div class="page-numbers" id="page-numbers"></div>
                     <button type="button" id="btn-next" aria-label="下一页">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m9 18 6-6-6-6" />
                         </svg>
                     </button>
                     <button type="button" id="btn-last" aria-label="尾页">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m13 17 5-5-5-5" />
                             <path d="m6 17 5-5-5-5" />
                         </svg>
@@ -247,7 +269,7 @@
                 </div>
                 <div class="page-size">
                     <label>每页</label>
-                    <select id="page-size">
+                    <select id="page-size" aria-label="每页显示条数">
                         <option value="10" selected>10</option>
                         <option value="20">20</option>
                         <option value="50">50</option>
@@ -257,22 +279,22 @@
                     <label>条</label>
                 </div>
             </div>
-        </div>
+        </section>
 
         <!-- P3: SQL / 命令查询页面 -->
-        <div id="sql-view" class="hidden">
+        <section id="sql-view" class="hidden" tabindex="-1" aria-label="命令查询">
             <div class="sql-panel">
                 <div class="sql-toolbar">
                     <div class="sql-toolbar-left">
-                        <select id="sql-db-select">
+                        <select id="sql-db-select" aria-label="查询目标数据库">
                             <option value="">选择数据库</option>
                         </select>
-                        <span class="kbd-hint">⌘/Ctrl + Enter 运行</span>
+                        <span class="kbd-hint"><kbd>⌘</kbd> / <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 运行</span>
                     </div>
                     <div class="sql-toolbar-right">
                         <div id="history-picker" class="custom-select history-picker">
                             <button type="button" id="history-picker-trigger" class="btn-secondary btn-sm">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                                 <span>历史记录</span>
                             </button>
                             <div class="custom-select-menu history-picker-menu">
@@ -281,29 +303,29 @@
                         </div>
                         <button type="button" id="btn-export-sql-csv" class="btn-secondary btn-sm hidden">导出 CSV</button>
                         <button type="button" id="btn-export-sql-json" class="btn-secondary btn-sm hidden">导出 JSON</button>
-                        <button id="btn-run-sql" class="btn-primary">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                        <button type="button" id="btn-run-sql" class="btn-primary">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
                             <span>执行</span>
                         </button>
                     </div>
                 </div>
-                <textarea id="sql-input" placeholder="SELECT * FROM table_name LIMIT 10" spellcheck="false"></textarea>
-                <div id="sql-error" class="sql-error hidden"></div>
+                <textarea id="sql-input" placeholder="SELECT * FROM table_name LIMIT 10" spellcheck="false" aria-label="SQL 或 Redis 命令输入框"></textarea>
+                <div id="sql-error" class="sql-error hidden" role="alert"></div>
             </div>
-            <div id="sql-table-wrap" class="table-wrap">
+            <div id="sql-table-wrap" class="table-wrap" role="region" aria-label="查询结果表格" tabindex="0">
                 <table id="sql-result-table">
                     <thead></thead>
                     <tbody></tbody>
                 </table>
             </div>
-        </div>
+        </section>
 
-        <!-- 单元格详情 / 多行 JSON 编辑弹窗 -->
-        <div id="cell-modal" class="modal hidden">
-            <div class="modal-content modal-content-lg">
+        <!-- 单元格详情 / 多行 JSON 编辑弹窗 (Native Dialog) -->
+        <dialog id="cell-modal" class="app-dialog dialog-lg" closedby="any" aria-labelledby="cell-modal-title">
+            <div class="dialog-panel">
                 <div class="modal-header-row">
                     <div>
-                        <h3 id="cell-modal-title">编辑字段</h3>
+                        <h1 id="cell-modal-title" class="dialog-title">编辑字段</h1>
                         <p id="cell-modal-meta" class="modal-submeta"></p>
                     </div>
                     <div class="modal-header-tools">
@@ -320,36 +342,46 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </dialog>
 
-        <!-- 新增记录 / 新增 Key 弹窗 -->
-        <div id="row-modal" class="modal hidden">
-            <div class="modal-content modal-content-lg">
-                <h3 id="row-modal-title">新增记录</h3>
+        <!-- 新增记录 / 新增 Key 弹窗 (Native Dialog) -->
+        <dialog id="row-modal" class="app-dialog dialog-lg" closedby="any" aria-labelledby="row-modal-title">
+            <div class="dialog-panel">
+                <div class="conn-modal-header">
+                    <div class="conn-modal-title-group">
+                        <h1 id="row-modal-title" class="dialog-title">新增记录</h1>
+                    </div>
+                    <button type="button" id="btn-close-row" class="conn-modal-close" aria-label="关闭">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
                 <div id="row-modal-fields" class="row-modal-fields"></div>
-                <div class="modal-actions">
-                    <button type="button" id="btn-save-row" class="btn-primary">保存</button>
-                    <button type="button" id="btn-cancel-row" class="btn-secondary">取消</button>
+                <div class="conn-modal-actions">
+                    <span></span>
+                    <div class="conn-modal-actions-right">
+                        <button type="button" id="btn-cancel-row" class="btn-secondary">取消</button>
+                        <button type="button" id="btn-save-row" class="btn-primary">保存</button>
+                    </div>
                 </div>
             </div>
-        </div>
+        </dialog>
 
-        <!-- 自定义提示框 -->
-        <div id="custom-confirm" class="modal hidden">
-            <div class="modal-content modal-content-sm">
-                <h3 id="confirm-title">提示</h3>
+        <!-- 自定义确认 / 提示框 (Native Dialog) -->
+        <dialog id="custom-confirm" class="app-dialog dialog-sm" aria-labelledby="confirm-title">
+            <div class="dialog-panel">
+                <h1 id="confirm-title" class="dialog-title">提示</h1>
                 <p id="confirm-message" class="confirm-message"></p>
                 <div class="modal-actions">
-                    <button id="btn-confirm-yes" class="btn-primary">确定</button>
-                    <button id="btn-confirm-no" class="btn-secondary">取消</button>
-                    <button id="btn-confirm-ok" class="btn-primary hidden">确定</button>
+                    <button type="button" id="btn-confirm-no" class="btn-secondary" autofocus>取消</button>
+                    <button type="button" id="btn-confirm-yes" class="btn-primary">确定</button>
+                    <button type="button" id="btn-confirm-ok" class="btn-primary hidden" autofocus>确定</button>
                 </div>
             </div>
-        </div>
+        </dialog>
 
-        <!-- 连接编辑弹窗 (两步式：先选类型 -> 再填紧凑表单) -->
-        <div id="conn-modal" class="modal hidden">
-            <div class="modal-content conn-modal-content">
+        <!-- 连接编辑弹窗 (两步式：先选类型 -> 再填紧凑表单, Native Dialog) -->
+        <dialog id="conn-modal" class="app-dialog dialog-conn" closedby="any" aria-labelledby="conn-modal-heading">
+            <div class="dialog-panel conn-modal-content">
                 <input type="hidden" id="modal-conn-id">
                 <input type="hidden" id="modal-type" value="postgresql">
 
@@ -357,28 +389,28 @@
                 <div id="conn-step-type">
                     <div class="conn-modal-header">
                         <div class="conn-modal-title-group">
-                            <h3>新建连接</h3>
+                            <h1 id="conn-modal-heading" class="dialog-title">新建连接</h1>
                             <span class="conn-modal-sub">选择数据库类型</span>
                         </div>
                         <button type="button" id="btn-close-conn-type" class="conn-modal-close" aria-label="关闭">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                         </button>
                     </div>
                     <div class="db-type-grid">
                         <button type="button" class="db-type-option type-postgresql" data-type="postgresql">
                             <span class="db-type-tile" aria-hidden="true">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                     <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" />
                                     <path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13" />
                                     <path d="M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8" />
                                 </svg>
                             </span>
                             <span class="db-type-name">PostgreSQL</span>
-                            <span class="db-type-port">5432</span>
+                            <span class="db-type-port">:5432</span>
                         </button>
                         <button type="button" class="db-type-option type-mysql" data-type="mysql">
                             <span class="db-type-tile" aria-hidden="true">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                     <rect width="16" height="16" x="4" y="4" rx="2.5" />
                                     <path d="M4 10h16" />
                                     <path d="M4 15h16" />
@@ -386,18 +418,18 @@
                                 </svg>
                             </span>
                             <span class="db-type-name">MySQL</span>
-                            <span class="db-type-port">3306</span>
+                            <span class="db-type-port">:3306</span>
                         </button>
                         <button type="button" class="db-type-option type-redis" data-type="redis">
                             <span class="db-type-tile" aria-hidden="true">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                     <polygon points="12 3 21 7.5 12 12 3 7.5 12 3" />
                                     <polyline points="3 12 12 16.5 21 12" />
                                     <polyline points="3 16.5 12 21 21 16.5" />
                                 </svg>
                             </span>
                             <span class="db-type-name">Redis</span>
-                            <span class="db-type-port">6379</span>
+                            <span class="db-type-port">:6379</span>
                         </button>
                     </div>
                 </div>
@@ -407,13 +439,13 @@
                     <div class="conn-modal-header">
                         <div class="conn-modal-title-group">
                             <button type="button" id="btn-back-conn-type" class="conn-modal-back" title="重新选择数据库类型" aria-label="返回选择数据库类型">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                             </button>
-                            <h3 id="modal-title">新建连接</h3>
+                            <h1 id="modal-title" class="dialog-title">新建连接</h1>
                             <span id="modal-type-badge" class="conn-type-badge type-postgresql">PostgreSQL</span>
                         </div>
                         <button type="button" id="btn-close-conn-form" class="conn-modal-close" aria-label="关闭">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                         </button>
                     </div>
 
@@ -446,7 +478,7 @@
                         </div>
                     </div>
 
-                    <div id="modal-test-result" class="modal-test-result hidden"></div>
+                    <div id="modal-test-result" class="modal-test-result hidden" role="status"></div>
 
                     <div class="conn-modal-actions">
                         <button type="button" id="btn-test-conn" class="btn-secondary">测试连接</button>
@@ -457,10 +489,10 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </dialog>
     </main>
-    <div id="toast" class="toast hidden">已复制</div>
-    <script src="/static/js/app.js?v=28"></script>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite">已复制</div>
+    <script src="/static/js/app.js?v=29"></script>
 </body>
 
 </html>

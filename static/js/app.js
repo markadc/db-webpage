@@ -67,8 +67,167 @@ const SELECT_ICONS = {
     check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
     edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>',
     trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
-    expand: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>'
+    expand: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>',
+    arrowRight: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>'
 };
+
+/* ===== 主题两态切换 (dark-mode-toggle guide) ===== */
+const THEME_STORAGE_KEY = 'color-scheme';
+
+function getSystemScheme() {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getEffectiveScheme() {
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    const content = meta ? meta.content.trim() : 'light dark';
+    if (content === 'light' || content === 'dark') return content;
+    return getSystemScheme();
+}
+
+function applySchemeMeta(stored) {
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    if (!meta) return;
+    meta.content = (stored === 'light' || stored === 'dark') ? stored : 'light dark';
+}
+
+function initThemeToggle() {
+    const btn = document.getElementById('btn-theme-toggle');
+    if (btn) {
+        btn.addEventListener('click', () => {
+            const target = getEffectiveScheme() === 'dark' ? 'light' : 'dark';
+            const sys = getSystemScheme();
+            try {
+                if (target === sys) {
+                    localStorage.removeItem(THEME_STORAGE_KEY);
+                    applySchemeMeta(null);
+                } else {
+                    localStorage.setItem(THEME_STORAGE_KEY, target);
+                    applySchemeMeta(target);
+                }
+            } catch (_) {
+                applySchemeMeta(target === sys ? null : target);
+            }
+        });
+    }
+    window.addEventListener('storage', (e) => {
+        if (e.key === THEME_STORAGE_KEY) {
+            applySchemeMeta(e.newValue);
+        }
+    });
+}
+
+/* ===== 原生 <dialog> 顶层打开/退场动画与兼容降级 ===== */
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+        return false;
+    }
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+    return window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay();
+}
+
+function openDialog(el) {
+    if (!el) return;
+    el.removeAttribute('data-closing');
+    if (!el.open) {
+        el.showModal();
+    }
+}
+
+async function closeDialog(el) {
+    if (!el || !el.open) return;
+    if (!supportsTopLayerExit()) {
+        if (el.hasAttribute('data-closing')) return;
+        el.setAttribute('data-closing', '');
+        const animations = el.getAnimations ? el.getAnimations({ subtree: true }) : [];
+        if (animations.length > 0) {
+            await Promise.race([
+                Promise.allSettled(animations.map(a => a.finished)),
+                new Promise(r => setTimeout(r, 320))
+            ]);
+        }
+        if (!el.hasAttribute('data-closing')) return;
+        el.removeAttribute('data-closing');
+    }
+    if (el.open) el.close();
+}
+
+function initModernDialogs() {
+    const dialogs = document.querySelectorAll('dialog.app-dialog');
+    dialogs.forEach(dialog => {
+        dialog.addEventListener('cancel', (e) => {
+            if (dialog.id === 'custom-confirm' && confirmNoCallback) {
+                const cb = confirmNoCallback;
+                confirmNoCallback = null;
+                confirmYesCallback = null;
+                cb();
+            }
+            if (dialog.id === 'cell-modal') {
+                cellModalCtx = null;
+            }
+            if (!supportsTopLayerExit()) {
+                e.preventDefault();
+                closeDialog(dialog);
+            }
+        });
+        dialog.addEventListener('close', () => {
+            dialog.removeAttribute('data-closing');
+            if (dialog.id === 'cell-modal') cellModalCtx = null;
+        });
+    });
+
+    // Safari fallback for closedby="any" (dialog guide)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e, dialog) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        document.querySelectorAll('dialog[closedby="any"]').forEach(dialog => {
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => {
+                pressedOutside = outside(e, dialog);
+            });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && outside(e, dialog)) {
+                    closeDialog(dialog);
+                }
+            });
+        });
+    }
+}
+
+/* ===== Same-Document View Transition 辅助 ===== */
+function runViewTransition(updateFn, focusTargetId) {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const focusTarget = () => {
+        if (!focusTargetId) return;
+        const el = document.getElementById(focusTargetId);
+        if (el && !el.classList.contains('hidden')) {
+            el.focus({ preventScroll: true });
+        }
+    };
+    if (!document.startViewTransition || reduceMotion) {
+        updateFn();
+        focusTarget();
+        return;
+    }
+    const transition = document.startViewTransition(() => {
+        updateFn();
+    });
+    transition.finished.finally(focusTarget);
+}
 
 const customSelectInstances = [];
 
@@ -517,7 +676,9 @@ function renderConnFilterTabs() {
     const labels = { all: '全部', postgresql: 'PostgreSQL', mysql: 'MySQL', redis: 'Redis' };
     document.querySelectorAll('#conn-filter-tabs .conn-tab').forEach(btn => {
         const t = btn.dataset.type;
-        btn.classList.toggle('active', t === connFilterType);
+        const isActive = t === connFilterType;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
         const cnt = counts[t] || 0;
         btn.innerHTML = `${labels[t]} <span class="conn-tab-count">${cnt}</span>`;
     });
@@ -553,7 +714,7 @@ function renderCards() {
             ? `<div class="card-remark" title="${escapeHtml(c.remark.trim())}">${escapeHtml(c.remark.trim())}</div>`
             : '';
         return `
-        <div class="conn-card ${typeCls}" data-id="${escapeHtml(c.id)}">
+        <div class="conn-card ${typeCls}" data-id="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="打开连接 ${escapeHtml(c.name)}">
             <div class="card-header">
                 <div class="card-type-group">
                     <div class="card-icon">${connTypeIcon(c.type)}</div>
@@ -565,7 +726,10 @@ function renderCards() {
                 </div>
             </div>
             <div class="card-name">${escapeHtml(c.name)}</div>
-            <div class="card-meta">${metaAddr}</div>
+            <div class="card-meta-row">
+                <div class="card-meta">${metaAddr}</div>
+                <span class="card-enter-arrow">${SELECT_ICONS.arrowRight}</span>
+            </div>
             ${remarkHtml}
         </div>
     `}).join('');
@@ -575,6 +739,13 @@ function renderCards() {
         card.addEventListener('click', async (e) => {
             if (e.target.closest('.btn-icon')) return;
             await useConnection(id, 'data');
+        });
+        card.addEventListener('keydown', async (e) => {
+            if (e.target.closest('.btn-icon')) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                await useConnection(id, 'data');
+            }
         });
         card.querySelector('.edit').addEventListener('click', () => openEditModal(id));
         card.querySelector('.delete').addEventListener('click', () => {
@@ -701,13 +872,18 @@ async function useConnection(id, targetView = 'data') {
 }
 
 function showConnectionsView() {
+    const changed = currentView !== 'connections';
     currentView = 'connections';
     hideFloatingRowDel();
-    document.getElementById('connections-view').classList.remove('hidden');
-    document.getElementById('data-view').classList.add('hidden');
-    document.getElementById('sql-view').classList.add('hidden');
-    updateActiveConnBadges();
-    updateUrlHash();
+    const apply = () => {
+        document.getElementById('connections-view').classList.remove('hidden');
+        document.getElementById('data-view').classList.add('hidden');
+        document.getElementById('sql-view').classList.add('hidden');
+        updateActiveConnBadges();
+        updateUrlHash();
+    };
+    if (changed) runViewTransition(apply, 'connections-view');
+    else apply();
 }
 
 function showDataView() {
@@ -715,12 +891,17 @@ function showDataView() {
         showConnectionsView();
         return;
     }
+    const changed = currentView !== 'data';
     currentView = 'data';
-    document.getElementById('connections-view').classList.add('hidden');
-    document.getElementById('data-view').classList.remove('hidden');
-    document.getElementById('sql-view').classList.add('hidden');
-    updateActiveConnBadges();
-    updateUrlHash();
+    const apply = () => {
+        document.getElementById('connections-view').classList.add('hidden');
+        document.getElementById('data-view').classList.remove('hidden');
+        document.getElementById('sql-view').classList.add('hidden');
+        updateActiveConnBadges();
+        updateUrlHash();
+    };
+    if (changed) runViewTransition(apply, 'data-view');
+    else apply();
 }
 
 function showSqlView() {
@@ -728,13 +909,18 @@ function showSqlView() {
         showConnectionsView();
         return;
     }
+    const changed = currentView !== 'sql';
     currentView = 'sql';
     hideFloatingRowDel();
-    document.getElementById('connections-view').classList.add('hidden');
-    document.getElementById('data-view').classList.add('hidden');
-    document.getElementById('sql-view').classList.remove('hidden');
-    updateActiveConnBadges();
-    updateUrlHash();
+    const apply = () => {
+        document.getElementById('connections-view').classList.add('hidden');
+        document.getElementById('data-view').classList.add('hidden');
+        document.getElementById('sql-view').classList.remove('hidden');
+        updateActiveConnBadges();
+        updateUrlHash();
+    };
+    if (changed) runViewTransition(apply, 'sql-view');
+    else apply();
     loadSqlDatabases();
     renderQueryHistoryMenu();
     const sqlInput = document.getElementById('sql-input');
@@ -802,7 +988,7 @@ function openAddModal() {
     document.getElementById('modal-remark').value = '';
     hideTestResult();
     showConnStep('type');
-    document.getElementById('conn-modal').classList.remove('hidden');
+    openDialog(document.getElementById('conn-modal'));
 }
 
 function openEditModal(id) {
@@ -818,11 +1004,11 @@ function openEditModal(id) {
     document.getElementById('modal-password').value = c.password || '';
     document.getElementById('modal-remark').value = c.remark || '';
     selectConnType(t, { preserveExisting: true });
-    document.getElementById('conn-modal').classList.remove('hidden');
+    openDialog(document.getElementById('conn-modal'));
 }
 
 function closeModal() {
-    document.getElementById('conn-modal').classList.add('hidden');
+    closeDialog(document.getElementById('conn-modal'));
 }
 
 function buildConnFormBody() {
@@ -1189,10 +1375,11 @@ function renderDataTable(data) {
     thead.innerHTML = '<tr>' + indexTh + visibleCols.map(c => {
         const isSorted = state.sortCol === c;
         const dirClass = isSorted ? (state.sortDir === 'desc' ? ' sort-active sort-desc' : ' sort-active sort-asc') : '';
+        const ariaSort = isSorted ? ` aria-sort="${state.sortDir === 'desc' ? 'descending' : 'ascending'}"` : '';
         const isPk = data.pk && data.pk === c;
         const pkBadge = (isPk && showTypes) ? '<span class="pk-badge" title="主键列 (Primary Key)">PK</span>' : '';
         const typeSub = (showTypes && colTypes[c]) ? `<span class="col-type-sub">${escapeHtml(colTypes[c])}</span>` : '';
-        return `<th class="sortable${dirClass}" data-col="${escapeHtml(c)}"${colWidthStyle(state.colWidths, c, equalCount)} title="点击切换排序"><span class="th-inner"><span class="th-col-stack"><span class="th-col-name"><span>${escapeHtml(c)}</span>${pkBadge}</span>${typeSub}</span><span class="sort-icon"><span class="sort-arrow up"></span><span class="sort-arrow down"></span></span></span><span class="col-resizer" title="左右拖动调整列宽"></span></th>`;
+        return `<th scope="col" class="sortable${dirClass}"${ariaSort} data-col="${escapeHtml(c)}"${colWidthStyle(state.colWidths, c, equalCount)} title="点击切换排序"><span class="th-inner"><span class="th-col-stack"><span class="th-col-name"><span>${escapeHtml(c)}</span>${pkBadge}</span>${typeSub}</span><span class="sort-icon" aria-hidden="true"><span class="sort-arrow up"></span><span class="sort-arrow down"></span></span></span><span class="col-resizer" title="左右拖动调整列宽"></span></th>`;
     }).join('') + '</tr>';
 
     thead.querySelectorAll('th.sortable').forEach(th => {
@@ -1468,12 +1655,12 @@ function openCellModal(ctx) {
     const canSetNull = !ctx.readonly && currentConnType !== 'redis';
     document.getElementById('btn-cell-set-null').classList.toggle('hidden', !canSetNull);
     document.getElementById('btn-cell-save').classList.toggle('hidden', Boolean(ctx.readonly));
-    document.getElementById('cell-modal').classList.remove('hidden');
+    openDialog(document.getElementById('cell-modal'));
     requestAnimationFrame(() => ta.focus());
 }
 
 function closeCellModal() {
-    document.getElementById('cell-modal').classList.add('hidden');
+    closeDialog(document.getElementById('cell-modal'));
     cellModalCtx = null;
 }
 
@@ -1566,11 +1753,11 @@ function openAddRowModal() {
         });
     }
 
-    document.getElementById('row-modal').classList.remove('hidden');
+    openDialog(document.getElementById('row-modal'));
 }
 
 function closeAddRowModal() {
-    document.getElementById('row-modal').classList.add('hidden');
+    closeDialog(document.getElementById('row-modal'));
 }
 
 async function saveNewRow() {
@@ -1620,40 +1807,55 @@ let confirmYesCallback = null;
 let confirmNoCallback = null;
 
 function showConfirm(message, onYes, onNo, opts = {}) {
+    const dialog = document.getElementById('custom-confirm');
     const yesBtn = document.getElementById('btn-confirm-yes');
+    const noBtn = document.getElementById('btn-confirm-no');
+    const okBtn = document.getElementById('btn-confirm-ok');
     document.getElementById('confirm-message').textContent = message;
     yesBtn.textContent = opts.confirmText || '确定';
     yesBtn.classList.toggle('btn-danger', Boolean(opts.danger));
     yesBtn.classList.remove('hidden');
-    document.getElementById('btn-confirm-no').classList.remove('hidden');
-    document.getElementById('btn-confirm-ok').classList.add('hidden');
-    document.getElementById('custom-confirm').classList.remove('hidden');
+    noBtn.classList.remove('hidden');
+    okBtn.classList.add('hidden');
     confirmYesCallback = onYes;
     confirmNoCallback = onNo;
+    openDialog(dialog);
+    requestAnimationFrame(() => (opts.danger ? noBtn : yesBtn).focus());
 }
 
 function showAlert(message) {
+    const dialog = document.getElementById('custom-confirm');
+    const okBtn = document.getElementById('btn-confirm-ok');
     document.getElementById('confirm-message').textContent = message;
     document.getElementById('btn-confirm-yes').classList.add('hidden');
     document.getElementById('btn-confirm-no').classList.add('hidden');
-    document.getElementById('btn-confirm-ok').classList.remove('hidden');
-    document.getElementById('custom-confirm').classList.remove('hidden');
+    okBtn.classList.remove('hidden');
     confirmYesCallback = null;
     confirmNoCallback = null;
+    openDialog(dialog);
+    requestAnimationFrame(() => okBtn.focus());
 }
 
 document.getElementById('btn-confirm-yes').addEventListener('click', () => {
-    document.getElementById('custom-confirm').classList.add('hidden');
-    if (confirmYesCallback) confirmYesCallback();
+    const cb = confirmYesCallback;
+    confirmYesCallback = null;
+    confirmNoCallback = null;
+    closeDialog(document.getElementById('custom-confirm'));
+    if (cb) cb();
 });
 
 document.getElementById('btn-confirm-no').addEventListener('click', () => {
-    document.getElementById('custom-confirm').classList.add('hidden');
-    if (confirmNoCallback) confirmNoCallback();
+    const cb = confirmNoCallback;
+    confirmYesCallback = null;
+    confirmNoCallback = null;
+    closeDialog(document.getElementById('custom-confirm'));
+    if (cb) cb();
 });
 
 document.getElementById('btn-confirm-ok').addEventListener('click', () => {
-    document.getElementById('custom-confirm').classList.add('hidden');
+    confirmYesCallback = null;
+    confirmNoCallback = null;
+    closeDialog(document.getElementById('custom-confirm'));
 });
 
 /* ===== 分页器 ===== */
@@ -2002,9 +2204,6 @@ document.getElementById('btn-save-conn').addEventListener('click', saveModal);
 document.querySelectorAll('#conn-step-type .db-type-option').forEach(btn => {
     btn.addEventListener('click', () => selectConnType(btn.dataset.type));
 });
-document.getElementById('conn-modal').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeModal();
-});
 
 document.getElementById('db-select').addEventListener('change', async (e) => {
     state.db = e.target.value;
@@ -2033,6 +2232,7 @@ document.getElementById('btn-refresh-data').addEventListener('click', async () =
 
 document.getElementById('btn-add-row').addEventListener('click', openAddRowModal);
 document.getElementById('btn-cancel-row').addEventListener('click', closeAddRowModal);
+document.getElementById('btn-close-row')?.addEventListener('click', closeAddRowModal);
 document.getElementById('btn-save-row').addEventListener('click', saveNewRow);
 
 /* 单元格详情弹窗事件 */
@@ -2266,18 +2466,6 @@ document.getElementById('sql-input').addEventListener('keydown', (e) => {
     }
 });
 
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        if (!document.getElementById('cell-modal').classList.contains('hidden')) closeCellModal();
-        else if (!document.getElementById('row-modal').classList.contains('hidden')) closeAddRowModal();
-        else if (!document.getElementById('conn-modal').classList.contains('hidden')) closeModal();
-        else if (!document.getElementById('custom-confirm').classList.contains('hidden')) {
-            document.getElementById('custom-confirm').classList.add('hidden');
-            if (confirmNoCallback) confirmNoCallback();
-        }
-    }
-});
-
 /* ===== 初始化 ===== */
 function initCustomSelects() {
     createCustomSelect(document.getElementById('db-select'), {
@@ -2367,6 +2555,8 @@ floatingDelBtn.addEventListener('click', (e) => {
 document.getElementById('table-wrap').addEventListener('scroll', hideFloatingRowDel);
 
 async function init() {
+    initThemeToggle();
+    initModernDialogs();
     initCustomSelects();
     syncViewPrefsUI();
     initData = await fetchJSON('/api/init');
